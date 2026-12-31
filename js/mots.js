@@ -1,3 +1,4 @@
+// Code : licence MIT (LICENSE). Textes de l’histoire : CC BY-NC-ND 4.0 (LICENSE-HISTOIRE).
 // Les mots du récit. Chaque description appartient à un objet et a sa propre réponse.
 // Forme : [ce que la phrase trahit, ce que dit le joueur, ce que répond la voix]
 // Ne jamais accorder un mot avec le joueur ou avec la voix : leur genre n'est pas connu.

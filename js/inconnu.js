@@ -1,3 +1,4 @@
+// Code : licence MIT (LICENSE). Textes de l’histoire : CC BY-NC-ND 4.0 (LICENSE-HISTOIRE).
 // Phénomènes inconnus : aucune page du carnet ne les décrit. Le joueur trouve lui-même ce qu'ils ont en commun.
 // Une seule famille pour l'instant : des étoiles absentes une nuit sur trois.
 const NB_INCONNUS = 4, ASSEZ = 3;

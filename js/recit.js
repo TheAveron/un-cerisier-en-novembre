@@ -1,3 +1,4 @@
+// Code : licence MIT (LICENSE). Textes de l’histoire : CC BY-NC-ND 4.0 (LICENSE-HISTOIRE).
 // Le récit : une voix au téléphone. Aucune dépendance au navigateur.
 // Règles d'écriture : personne ne nomme une émotion, personne n'explique, et rien n'indique
 // qui est la voix ni qui est le joueur. Aucun accord ne trahit leur genre.
