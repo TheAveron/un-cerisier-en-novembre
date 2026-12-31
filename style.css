@@ -61,3 +61,5 @@ body.noir #nav,body.noir #msg{display:none}
 #nuit.eteint{opacity:0}
 .sonne{border:2px solid var(--ocre);padding:6px 10px}
 @media (prefers-reduced-motion:no-preference){.sonne button{animation:sonne 1.4s steps(2) infinite}@keyframes sonne{50%{border-color:var(--ocre)}}}
+#creux,.souvenir{border:0;cursor:default}
+#creux+.appel{min-height:9em}

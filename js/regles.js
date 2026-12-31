@@ -74,7 +74,7 @@ const visites = S => SAISONS[saison(S.mois)].visites;
 const couchee = (S, reg) => !enPrologue(S) && SAISONS[saison(S.mois)].couche == reg;
 // Premier mois où une région se relève.
 function lever(S, reg) { let m = S.mois; while (SAISONS[saison(m)].couche == reg) m++; return m }
-function attendre(S) { if (S.sortie || enPrologue(S)) return false; S.mois++; return true }
+function attendre(S) { if (S.sortie || enPrologue(S)) return false; S.mois++; silence(S); return true }
 // Saison qui manque pour mesurer une distance dans ce secteur, si une seule moitié est archivée.
 const saisonsUtiles = z => z.arch.filter(s => !z.arch.includes((s + 2) % 4)).map(s => (s + 2) % 4);
 const distanceMesurable = z => z.arch.some(s => z.arch.includes((s + 2) % 4));
@@ -306,7 +306,9 @@ function avancerPrologue(S) {
 }
 
 // --- expéditions ---------------------------------------------------------
-function rentrer(S) { if (S.sortie) S.mois++; S.sortie = null }
+// Le premier mois après avoir raccroché.
+function silence(S) { const F = S.recit?.fin; if (F?.etat == 'fermee' && !F.note) { F.note = true; noter(S, 'Le téléphone n’a pas sonné, ce mois-ci.') } }
+function rentrer(S) { if (S.sortie) { S.mois++; silence(S) } S.sortie = null }
 function partir(S) {
   const r = des(S);
   S.exp++; S.sortie = { visites: [] }; S.essais = ESSAIS_LIENS;
@@ -452,8 +454,8 @@ function designer(S, i) {
   S.enigmeEssai = S.exp;
   if (i != S.enigme.cible) { gagnerRep(S, -2); return { faux: true, msg: `Rien en ${nomSecteur(i)} : réputation −2.` } }
   S.fin = { exp: S.exp, decouvertes: catalogue(S).length };
-  noter(S, `Une masse invisible occupe ${nomSecteur(i)}. Tout le ciel se courbe autour d’elle.`);
-  return { ok: true, msg: `Tous les axes se croisent en ${nomSecteur(i)}. La grande énigme est résolue.` };
+  noter(S, `En ${nomSecteur(i)}, il n’y a rien. Tout le ciel se courbe autour.`);
+  return { ok: true, msg: `Tous les axes se croisent en ${nomSecteur(i)}. Il n’y a rien à y voir.` };
 }
 
 // --- formes géantes --------------------------------------------------------

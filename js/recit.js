@@ -221,9 +221,23 @@ const APPELS = {
     yield repondre(yield choix('Je sais.', 'Qui, ils ?', 'On peut leur demander d’attendre.'), 'Évidemment que tu sais.', 'Ceux qui coupent les lignes.', 'On ne va rien leur demander.');
     yield voix('Tu l’as regardé ? L’endroit où il n’y a rien.');
     yield repondre(yield choix('Oui. C’est immense.', 'Oui. Tout penche vers lui.', 'Oui. Ça ne faisait pas peur.'), 'Je m’en doutais.', 'Nous aussi, un peu.', 'Voilà.');
+    if (R.regards > 1) { yield choix('Je l’ai regardé longtemps.'); yield voix('Je sais. J’ai essayé de t’appeler, j’ai raccroché avant que ça sonne.') }
     yield BLANC;
     if (R.reste) yield voix('L’autre nuit, tu n’as pas raccroché. Je ne te l’ai pas dit.');
     else yield voix('L’autre nuit, tu as décroché. Je ne t’ai pas dit merci.');
+    if (R.aveu == 'dit') {
+      yield voix('Tu sais, pour le jardin. Je n’ai pas envie de faire semblant, ce soir.');
+      yield repondre(yield choix('On peut quand même y aller.', 'Il existait un peu, puisque tu m’en parlais.'), 'Oui. On connaît le chemin.', 'Et tes étoiles aussi, alors.');
+    } else if (R.aveu == 'joue') {
+      yield voix('Le cerisier est toujours en fleur.');
+      const c = yield choix('Il doit être beau.', 'Je sais qu’il n’y a plus de cerisier.');
+      if (c) yield BLANC;
+      yield repondre(c, 'Tu as toujours su. Et tu as demandé la suite. Merci.', 'Je sais que tu sais. Tu m’as laissé te le raconter quand même.');
+    } else if (R.aveu == 'tait') {
+      yield voix('Tu n’as rien dit, pour le cerisier.');
+      const c = yield choix('Je ne savais pas quoi dire.', '(Ne rien dire)');
+      yield repondre(c, 'C’est ce que tu m’as dit de plus gentil.', 'Voilà. Exactement comme ça.');
+    }
     yield voix('Je ne sais pas dire au revoir.');
     yield repondre(yield choix('Alors ne dis rien.', 'Moi non plus.'), 'D’accord.', 'Nous voilà bien.');
     yield BLANC;
@@ -256,7 +270,7 @@ function decrocher(S) {
   const lire = q => {
     if (q.done) {
       S.recit.textes.push({ id, mois: S.mois, l: texte }); if (id != 'inconnu') S.recit.n++; S.recit.dernier = S.mois;
-      if (q.value == 'fin') S.recit.fin = { et: [], x: 0, etat: 'route' };
+      if (q.value == 'fin') S.recit.fin = { et: [], x: 0, etat: 'route', petite: S.recit.mensonge ? S.recit.petite ?? 0 : null };
       return ['fini', q.value || ''];
     }
     if (q.value[0] != 'choix') texte.push(q.value);
@@ -273,14 +287,38 @@ function decrocher(S) {
   };
 }
 
+// --- l'endroit où il n'y a rien ------------------------------------------------
+// Joué quand le joueur désigne la case vide, puis à volonté. Rien à mesurer, rien à gagner.
+function regarderVide(S) {
+  const R = S.recit, restes = ['Toujours rien.', 'Les étoiles s’écartent pour passer, et se rejoignent derrière.', 'Tu penses à la façon dont tu vas le raconter.', 'Il n’y a rien, et tu n’as pas envie de partir.'];
+  const g = (function* () {
+    yield note(`Tu pointes le télescope vers ${nomSecteur(S.enigme.cible)}.`);
+    yield BLANC;
+    yield note('Il n’y a rien.');
+    yield note('Ce n’est pas du noir comme ailleurs. Autour, toute la lumière fait un détour.');
+    yield BLANC;
+    R.regards = Math.max(R.regards || 0, 1);
+    for (let i = 0; i < restes.length; i++) { if (yield choix('(Regarder encore)', '(Rentrer)')) return 'vide'; yield BLANC; yield note(restes[i]); R.regards = Math.max(R.regards, i + 2) }
+    yield choix('(Rentrer)');
+    return 'vide';
+  })();
+  const lire = q => q.done ? ['fini', q.value] : q.value;
+  return { id: 'vide', suite: rang => lire(g.next(rang)), abandonner() {} };
+}
+
 // --- la dernière scène -------------------------------------------------------
 // Chaque étoile posée répond à une chose du jardin, puis allonge la route.
-const ROUTE = [
-  ['Je mets la chaise.', 'La bleue. Ou la verte.'],
-  ['Le cerisier. En fleur. On dira qu’on est en novembre.'],
-  ['Le portail. Il grince.'],
-  ['Et la route.'],
-];
+function routeDe(S, k) {
+  const R = S.recit;
+  return [
+    [...(R.mensonge ? [] : ['C’est la première fois que tu inventes pour moi.']), 'Je mets la chaise.', 'La bleue. Ou la verte.'],
+    { dit: ['Le cerisier. Celui qui n’existe plus.', 'En fleur. On dira qu’on est en novembre.'], tait: ['Le cerisier. Tu ne dis toujours rien.', 'En fleur. On dira qu’on est en novembre.'] }[R.aveu] || ['Le cerisier. En fleur. On dira qu’on est en novembre.'],
+    ['Le portail. Il grince.'],
+    ['Et la route.'],
+  ][k];
+}
+// L'étoile du premier mensonge s'allume avant toutes les autres, et reste avec eux jusqu'au bout.
+const PETITE = [['Tiens. La toute petite.', 'Elle est venue.'], ['Tiens. Celle qui s’allume et qui s’éteint.', 'Elle est venue.'], ['Tiens. Celle qui ressemblait à une maison.', 'Elle est venue.']];
 const EN_ROUTE = { 6: 'Continue.', 8: 'Plus vite.', 10: 'Il y en a partout.', 12: '(La voix rit.)', 14: 'On ne voit plus la maison.', 16: 'Encore une.' };
 const DERNIERE = 17; // étoile après laquelle la voix pose sa question
 // Les phrases du joueur reviennent une à une : ce qu'il a vu, puis ce que cela lui a fait.

@@ -32,7 +32,7 @@ function nav() {
 function aller(k, message) {
   arreter(); quitterAppel(); cancelAnimationFrame(boucle); page = k; $('vue').replaceChildren(); $('vue').onclick = null;
   document.body.classList.toggle('noir', NOIRES.includes(k)); nav();
-  ({ appel: pageAppel, route: pageRoute, atlas: pageAtlas, mos: pageMosaique, obs: () => observer_(), tel: pageTelescope, carnet: pageCarnet })[k]();
+  ({ appel: pageAppel, route: pageRoute, vide: pageVide, atlas: pageAtlas, mos: pageMosaique, obs: () => observer_(), tel: pageTelescope, carnet: pageCarnet })[k]();
   if (message !== undefined) dire(message);
 }
 const arreter = () => { clearInterval(horloge); horloge = 0 };
@@ -221,9 +221,9 @@ function inconnus() {
 function enigme() {
   const n = lentilles(S).length; if (!n) return;
   titre('La grande énigme');
-  if (S.fin) return para(`Une masse invisible occupe ${nomSecteur(S.enigme.cible)}. L’atlas peut encore être complété.`);
+  if (S.fin) { para(`Tous les axes se croisent en ${nomSecteur(S.enigme.cible)}. Il n’y a rien à y voir.`); return void bouton(rang(), 'Regarder encore', () => aller('vide')) }
   para(n < 3 ? `${n} lentille${n > 1 ? 's' : ''}. Leurs arcs s’étirent chacun dans un axe, tracé sur la carte.` : 'Trois axes au moins sont connus. Choisis sur la carte le secteur où ils se croisent.');
-  if (n >= 3) bouton(rang(), `Désigner ${nomSecteur(choisi)}`, () => { const q = designer(S, choisi); sauver(); aller('atlas', q.msg) }, undefined, S.enigmeEssai >= S.exp);
+  if (n >= 3) bouton(rang(), `Désigner ${nomSecteur(choisi)}`, () => { const q = designer(S, choisi); sauver(); q.ok ? aller('vide') : aller('atlas', q.msg) }, undefined, S.enigmeEssai >= S.exp);
 }
 
 // --- télescope et carnet -----------------------------------------------------

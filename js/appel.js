@@ -1,11 +1,12 @@
 // Affichage du téléphone et de la dernière scène. Le récit lui-même est dans recit.js.
 let appel = null, minuterie = 0, rythme = 1; // rythme : 0 pour tout afficher d'un coup
-const NOIRES = ['appel', 'route'];
+const NOIRES = ['appel', 'route', 'vide'];
 const doux = matchMedia('(prefers-reduced-motion: reduce)');
 
 function quitterAppel() { clearTimeout(minuterie); Son.silence(); if (appel) { appel.abandonner(); appel = null } }
 function bandeauAppel() {
   if (S.recit.fin?.etat == 'ouverte') { const r = rang(); el('span', r, 'La ligne est ouverte.'); bouton(r, 'Reprendre le combiné', () => aller('route')); return }
+  if (S.recit.fin?.etat == 'fermee') el('p', $('vue'), 'Le téléphone ne sonnera plus.', { className: 'pale' });
   if (!appelPret(S)) return Son.silence();
   const r = rang(); r.classList.add('sonne'); el('span', r, 'Le téléphone sonne.'); bouton(r, 'Décrocher', () => aller('appel')); Son.sonner();
 }
@@ -17,9 +18,21 @@ function pageAppel() {
   }
   commencer();
 }
-function commencer() {
-  appel = decrocher(S); if (!appel) return aller('atlas');
-  Son.ligne();
+// Le ciel et ce creux au milieu, que la lumière contourne.
+function pageVide() {
+  if (!S.fin) return aller('atlas');
+  dire(''); const cv = el('canvas', $('vue'), '', { id: 'creux', width: 160, height: 120 }), x = cv.getContext('2d'), h = Alea(S.graine + 5);
+  cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Des étoiles, écartées autour d’un endroit vide.');
+  x.fillStyle = '#0a0a09'; x.fillRect(0, 0, 160, 120);
+  for (let k = 0; k < 420; k++) {
+    const u = h.reel(-90, 90), v = h.reel(-70, 70), d = Math.hypot(u, v) || 1, e = Math.sqrt(d * d + 27 * 27) / d; // plus on est près, plus on est repoussé
+    x.fillStyle = ['#4a483c', '#8b866f', '#8b866f', '#ece4c4'][h.ent(0, 3)]; x.fillRect(Math.round(80 + u * e), Math.round(60 + v * e), 1, 1);
+  }
+  commencer(regarderVide(S));
+}
+function commencer(source = null) {
+  appel = source || decrocher(S); if (!appel) return aller('atlas');
+  if (source) Son.silence(); else Son.ligne();
   const v = $('vue'), l = el('div', v, '', { className: 'appel' }), bas = el('div', v, '', { className: 'reponses' });
   l.setAttribute('role', 'log'); l.setAttribute('aria-label', 'Conversation');
   let passer = null;
@@ -39,6 +52,7 @@ function commencer() {
     // fini
     appel = null; v.onclick = null; sauver();
     if (t == 'fin') return aller('route');
+    if (t == 'vide') return aller('atlas', 'Tu gardes l’endroit pour toi. Ou pour le prochain appel.');
     Son.declic(); ajouter(t == 'coupe' ? 'Tu as raccroché.' : 'La ligne est coupée.', 'pale');
     bouton(bas, 'Reposer le combiné', () => aller('atlas')); bas.lastChild.scrollIntoView({ block: 'nearest' });
   };
@@ -47,6 +61,7 @@ function commencer() {
 function relire() {
   if (!S.recit.textes.length) return;
   titre('Appels');
+  if (S.recit.fin && S.recit.fin.etat != 'route') { const cv = el('canvas', $('vue'), '', { width: RL, height: RH }); cv.className = 'souvenir'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Le ciel de la dernière nuit : deux lumières sur une route.'); dessinerRoute(cv.getContext('2d'), S.recit.fin) }
   for (const a of S.recit.textes) {
     const d = el('details', $('vue')); el('summary', d, majuscule(nomMois(a.mois)) + `, année ${Math.floor(a.mois / 12) + 1}`);
     for (const [q, t] of a.l) el('p', d, q == 'blanc' ? '…' : t, { className: { voix: 'voix', moi: 'moi' }[q] || 'pale' });
@@ -69,7 +84,11 @@ function pageRoute() {
     F.etat = 'ouverte'; F.v = vitesse; cancelAnimationFrame(boucle); boucle = 0; sauver(); peindre(); bas.replaceChildren();
     bouton(bas, 'Raccrocher', raccrocher); bouton(bas, 'Poser le combiné à côté', () => aller('atlas'));
   };
-  const raccrocher = () => { cancelAnimationFrame(boucle); F.etat = 'fermee'; Son.declic(); sauver(); cv.classList.add('eteint'); lignes(); bas.replaceChildren(); clearTimeout(minuterie); minuterie = setTimeout(() => aller('atlas', ''), 3500 * rythme) };
+  const raccrocher = () => { cancelAnimationFrame(boucle); F.etat = 'fermee'; Son.declic(); sauver(); cv.classList.add('eteint'); lignes(); bas.replaceChildren(); clearTimeout(minuterie);
+    // rien n'explique, rien ne juge
+    const suite = [['Tu as raccroché.', 3200], ['…', 2600], ['Le combiné est encore tiède.', 3000]]; let k = 0;
+    const dire1 = () => { if (k == suite.length) return void bouton(bas, 'Rallumer la lampe', () => aller('atlas', '')); const [t, ms] = suite[k++]; el('p', txt, t, { className: 'pale' }); minuterie = setTimeout(dire1, ms * rythme) };
+    minuterie = setTimeout(dire1, 3000 * rythme) };
   if (F.etat == 'fermee') return aller('atlas');
   if (F.etat == 'ouverte') { Son.ligne(); lignes(['Qu’est-ce que tu vois ?', 'voix']); return figer() }
   Son.ligne();
@@ -82,12 +101,12 @@ function pageRoute() {
     boucle = requestAnimationFrame(avancer);
   };
   const poser = (x, y) => {
-    if (F.etat != 'route' || y > SOL - 8 || F.et.length == 4 && !F.depart) return;
+    if (F.etat != 'route' || F.petite != null && !F.venue || y > SOL - 8 || F.et.length == 4 && !F.depart) return;
     const k = F.et.length; F.et.push([Math.round(x + F.x * .12), Math.round(y)]); derniere = performance.now(); Son.etoile(k); peindre();
     const moi = [motDe(S, k), 'moi'];
     clearTimeout(minuterie);
     minuterie = setTimeout(() => {
-      if (k < 4) { F.sol = k + 1; lignes(moi, ...ROUTE[k].map(t => [t, 'voix'])); if (k == 3) { minuterie = setTimeout(() => { lignes(['On y va ?', 'voix']); bouton(bas, 'On y va.', () => { bas.replaceChildren(); lignes(['On y va.', 'moi']); F.depart = true; derniere = performance.now(); cv.focus({ preventScroll: true }) }) }, 2600 * rythme) } }
+      if (k < 4) { F.sol = k + 1; lignes(moi, ...routeDe(S, k).map(t => [t, 'voix'])); if (k == 3) { minuterie = setTimeout(() => { lignes(['On y va ?', 'voix']); bouton(bas, 'On y va.', () => { bas.replaceChildren(); lignes(['On y va.', 'moi']); F.depart = true; derniere = performance.now(); cv.focus({ preventScroll: true }) }) }, 2600 * rythme) } }
       else if (F.et.length >= DERNIERE) { if (!F.question) { F.question = true; derniere = performance.now(); bas.replaceChildren(); bouton(bas, 'Raccrocher', raccrocher) } lignes(moi, ['Qu’est-ce que tu vois ?', 'voix']) }
       else lignes(moi, [EN_ROUTE[F.et.length], 'voix']);
       sauver();
@@ -98,13 +117,19 @@ function pageRoute() {
   const h = Alea(S.graine + 77); cv.onkeydown = e => { if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); poser(h.ent(6, RL - 6), h.ent(8, SOL - 20)) } };
   if (F.et.length == 4 && !F.depart) { F.et.pop(); F.sol = 3 } // reprise au milieu de la scène
   lignes([F.et.length ? '' : 'Qu’est-ce que tu vois ?', 'voix']); peindre(); boucle = requestAnimationFrame(avancer);
-  if (!F.et.length) minuterie = setTimeout(() => lignes(['Qu’est-ce que tu vois ?', 'voix'], ['Touche le noir.', 'pale']), 7000 * rythme);
+  const aider = () => { if (!F.et.length) minuterie = setTimeout(() => lignes(['Qu’est-ce que tu vois ?', 'voix'], ['Touche le noir.', 'pale']), 7000 * rythme) };
+  if (F.petite == null || F.venue) return aider();
+  // l'étoile inventée arrive sans qu'on la pose
+  minuterie = setTimeout(() => { F.venue = true; Son.etoile(5); sauver(); lignes(...PETITE[F.petite].map(t => [t, 'voix'])); minuterie = setTimeout(() => { if (!F.et.length) lignes(['Et autour ?', 'voix']); aider2() }, 5000 * rythme) }, 3200 * rythme);
+  const aider2 = () => { if (!F.et.length) minuterie = setTimeout(() => lignes(['Et autour ?', 'voix'], ['Touche le noir.', 'pale']), 6000 * rythme) };
 }
 function dessinerRoute(ctx, F) {
   const px = (x, y, c, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h) };
   px(0, 0, '#0a0a09', RL, RH);
   // le ciel suit de loin, et ne finit jamais
   F.et.forEach(([x, y], k) => { const q = mod(x - F.x * .12, RL), c = k % 5 == 2 ? '#d9a441' : k % 5 == 4 ? '#5f8fa8' : '#ece4c4'; px(q, y, c); if (k % 3 == 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(q + a, y + b, '#8b866f') });
+  // la petite étoile ne suit pas le décor : elle suit la route
+  if (F.venue) { const [x, y] = [[106, 26], [106, 30], [118, SOL - 22]][F.petite], vive = F.petite != 1 || F.etat != 'route' || performance.now() % 2600 < 1700; if (vive) { px(x, y, '#d9a441'); if (F.petite) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + a, y + b, '#8a6a30') } }
   if (!F.sol) return;
   const relief = x => SOL + 6 + 5 * Math.sin((x + 40) / 47) + 3 * Math.sin((x + 9) / 19) * Math.min(1, Math.abs(x) / 200);
   for (let i = 0; i < RL; i++) { const y = Math.round(relief(i + F.x)); px(i, y, '#2b2a24', 1, RH - y); px(i, y, '#4a483c') }
